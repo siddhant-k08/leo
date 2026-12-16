@@ -694,6 +694,7 @@ fn eliminate_dead_registers(stmts: &mut Vec<AleoStmt>) {
     }
 
     // Remove pure instructions whose destination is not in the used set.
+    let before = stmts.len();
     stmts.retain(|stmt| {
         if let Some(dest) = dest_register_if_pure(stmt) {
             used.contains(dest)
@@ -701,6 +702,12 @@ fn eliminate_dead_registers(stmts: &mut Vec<AleoStmt>) {
             true // side-effecting, keep
         }
     });
+
+    // If removing dead code left only outputs, restore the dummy assert that codegen
+    // inserts for empty bodies, since finalizes and closures need one real instruction.
+    if stmts.len() < before && stmts.iter().all(|s| matches!(s, AleoStmt::Output(..))) {
+        stmts.insert(0, AleoStmt::AssertEq(AleoExpr::Bool(true), AleoExpr::Bool(true)));
+    }
 }
 
 // Consecutive cast folding
